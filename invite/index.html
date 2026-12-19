@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090B">
+<meta name="robots" content="noindex">
+<title>Lala Land India | Request Guest Access</title>
+<meta property="og:title" content="Lala Land India — New Year's Eve">
+<meta property="og:description" content="31 Dec 2026 · Aravalli Hills, Gurgaon · Featuring DJ Infeels">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body {
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+    background: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(234,88,12,.22), transparent 70%), #09090B;
+    color: #F4F4F5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main {
+    width: 100%; max-width: 420px; padding: 32px 24px;
+    background: #111114; border: 1px solid #27272A; border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  .badge {
+    display: inline-block; padding: 6px 12px; border: 1px solid #C2410C; border-radius: 999px;
+    color: #FB923C; font-size: 11px; font-weight: 700; letter-spacing: .12em;
+  }
+  h1 { margin: 18px 0 8px; font-size: 28px; line-height: 1.15; letter-spacing: -.01em; }
+  .sub { color: #A1A1AA; font-size: 14px; line-height: 1.5; }
+  form { margin-top: 26px; }
+  label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #D4D4D8; }
+  input {
+    width: 100%; height: 52px; padding: 0 14px;
+    background: #09090B; color: #F4F4F5; border: 1px solid #3F3F46; border-radius: 12px;
+    font-size: 16px; /* 16px stops iOS zooming on focus */
+    outline: none;
+  }
+  input:focus { border-color: #EA580C; box-shadow: 0 0 0 3px rgba(234,88,12,.25); }
+  input[aria-invalid="true"] { border-color: #F87171; }
+  .err { min-height: 22px; padding-top: 4px; color: #F87171; font-size: 13px; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; min-height: 54px; margin-top: 10px; border: 0; border-radius: 12px;
+    background: #C2410C; color: #fff; font-family: inherit; font-size: 16px; font-weight: 700;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn:active { background: #9A3412; }
+  .btn:disabled { opacity: .75; cursor: default; }
+  .spin {
+    width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff;
+    border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .note { margin-top: 14px; color: #71717A; font-size: 12px; line-height: 1.5; text-align: center; }
+  #done { margin-top: 26px; text-align: center; }
+  #done p { color: #D4D4D8; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">LALA LAND INDIA &bull; 31 DEC 2026</span>
+  <h1>Request Guest Access</h1>
+  <p class="sub">Aravalli Hills, Gurgaon &bull; Featuring DJ Infeels</p>
+
+  <form id="form" novalidate>
+    <label for="name">Full Name</label>
+    <input id="name" name="name" type="text" autocomplete="name" autocapitalize="words" maxlength="60" required aria-describedby="nameErr">
+    <div class="err" id="nameErr" role="alert"></div>
+
+    <label for="phone">WhatsApp / Phone Number</label>
+    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="98XXXXXXXX" required aria-describedby="phoneErr">
+    <div class="err" id="phoneErr" role="alert"></div>
+
+    <button class="btn" id="submit" type="submit">Continue to Tickets &rarr;</button>
+    <p class="note">Use the same number when you book on BookMyShow.<br>By continuing you agree that we may store your name and number to verify your booking.</p>
+  </form>
+
+  <div id="done" hidden>
+    <p>Redirecting to BookMyShow&hellip;</p>
+    <a class="btn" id="manual" href="#">Tap here if not redirected</a>
+  </div>
+
+  <noscript><p class="note">Please enable JavaScript, or open this link in Chrome or Safari.</p></noscript>
+</main>
+
+<script src="../config.js"></script>
+<script>
+
+var REDIRECT_DELAY_MS = 400;
+
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), nameInput = $('name'), phoneInput = $('phone'), button = $('submit');
+  var buttonLabel = button.innerHTML;
+  var timer = null;
+
+  // ?ref=Test_Ria -> test_ria ; missing or junk -> direct
+  function readRef() {
+    var m = /[?&]ref=([^&#]*)/i.exec(window.location.search);
+    var v = m ? m[1] : '';
+    try { v = decodeURIComponent(v); } catch (e) {}
+    return v.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'direct';
+  }
+
+  // Keep the first influencer this phone came through, even if they return without ?ref=
+  var ref = readRef();
+  try {
+    if (ref !== 'direct') localStorage.setItem('ll_ref', ref);
+    else ref = localStorage.getItem('ll_ref') || 'direct';
+  } catch (e) {} // storage can be blocked in private mode
+
+  // Indian mobile (with or without +91 / 0), or a foreign number written with +
+  function validPhone(raw) {
+    var v = raw.trim();
+    if (!/^\+?[0-9 ()-]+$/.test(v)) return false;
+    var d = v.replace(/\D/g, '');
+    if (v.charAt(0) === '+' && d.slice(0, 2) !== '91') return d.length >= 10 && d.length <= 15;
+    if (d.length === 12 && d.slice(0, 2) === '91') d = d.slice(2);
+    else if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
+    return /^[6-9]\d{9}$/.test(d);
+  }
+
+  function setError(input, message) {
+    $(input.id + 'Err').textContent = message;
+    input.setAttribute('aria-invalid', message ? 'true' : 'false');
+  }
+
+  function send(payload) {
+    var body = JSON.stringify(payload);
+    // text/plain avoids a CORS preflight, which Apps Script cannot answer
+    try {
+      if (navigator.sendBeacon &&
+          navigator.sendBeacon(APPS_SCRIPT_URL, new Blob([body], { type: 'text/plain;charset=UTF-8' }))) return;
+    } catch (e) {}
+    try {
+      fetch(APPS_SCRIPT_URL, {
+        method: 'POST', mode: 'no-cors', keepalive: true,
+        headers: { 'Content-Type': 'text/plain' }, body: body
+      }).catch(function () {});
+    } catch (e) {} // never block the buyer from reaching checkout
+  }
+
+  nameInput.addEventListener('input', function () { setError(nameInput, ''); });
+  phoneInput.addEventListener('input', function () { setError(phoneInput, ''); });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (button.disabled) return;
+
+    var name = nameInput.value.trim().replace(/\s+/g, ' ');
+    var phone = phoneInput.value.trim();
+    var nameOk = name.length >= 2, phoneOk = validPhone(phone);
+    setError(nameInput, nameOk ? '' : 'Please enter your full name.');
+    setError(phoneInput, phoneOk ? '' : 'Enter a valid 10-digit mobile number.');
+    if (!nameOk) { nameInput.focus(); return; }
+    if (!phoneOk) { phoneInput.focus(); return; }
+
+    button.disabled = true;
+    button.innerHTML = '<span class="spin"></span> Redirecting to BookMyShow...';
+
+    send({ ref: ref, name: name, phone: phone, timestamp: new Date().toISOString(), userAgent: navigator.userAgent });
+
+    $('manual').href = TICKET_URL;
+    form.hidden = true;
+    $('done').hidden = false;
+    timer = setTimeout(function () { window.location.href = TICKET_URL; }, REDIRECT_DELAY_MS);
+  });
+
+  // Pressing Back from BookMyShow restores a frozen page; reset it
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    clearTimeout(timer);
+    button.disabled = false;
+    button.innerHTML = buttonLabel;
+    form.hidden = false;
+    $('done').hidden = true;
+  });
+})();
+</script>
+</body>
+</html>

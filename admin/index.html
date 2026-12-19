@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Lala Land Admin</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding: 24px 14px; background: #09090B; color: #F4F4F5; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; }
+  .card { background: #111114; border: 1px solid #27272A; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  input, textarea { width: 100%; padding: 12px; margin-bottom: 10px; background: #09090B; color: #F4F4F5; border: 1px solid #3F3F46; border-radius: 10px; font: inherit; font-size: 16px; }
+  button, a.btn { display: inline-block; padding: 10px 16px; margin: 0 8px 8px 0; border: 0; border-radius: 10px; background: #C2410C; color: #fff; font: 600 14px system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  .item { border-top: 1px solid #27272A; padding: 12px 0; }
+  .link { color: #FB923C; word-break: break-all; }
+  .muted { color: #A1A1AA; font-size: 13px; }
+  #msg { color: #FB923C; min-height: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lala Land Admin</h1>
+  <p id="msg" role="status"></p>
+
+  <form class="card" id="login">
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button type="submit">Log in</button>
+  </form>
+
+  <div id="panel" hidden>
+    <div class="card">
+      <textarea id="names" rows="4" placeholder="Influencer names, one per line"></textarea>
+      <button id="add">Create referral links</button>
+    </div>
+    <div class="card">
+      <button id="refresh">Refresh numbers</button>
+      <button id="share">Update creator sheets</button>
+      <button id="build">Prepare Excel</button>
+      <a class="btn" id="excel" target="_blank" rel="noopener" hidden>Download Excel</a>
+      <a class="btn" id="sheet" target="_blank" rel="noopener">Open Google Sheet</a>
+    </div>
+    <div class="card">
+      <button id="copyAll">Copy all links</button>
+      <div id="list"></div>
+    </div>
+  </div>
+</main>
+
+<script src="../config.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var password = '', people = [];
+
+  function say(t) { $('msg').textContent = t; }
+
+  function call(action, extra) {
+    var body = Object.assign({ action: action, password: password }, extra);
+    say('Please wait...');
+    document.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    return fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.status !== 'ok' || !d.influencers) throw new Error(d.message || 'Script is out of date. Deploy a new version.');
+        say('');
+        $('login').hidden = true;
+        $('panel').hidden = false;
+        $('sheet').href = d.sheetUrl;
+        $('excel').href = d.excelUrl;
+        people = d.influencers;
+        draw();
+        return true;
+      })
+      .catch(function (e) { say(e.message); return false; })
+      .finally(function () { document.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); });
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    e.textContent = text;   // textContent: names can never run as code
+    return e;
+  }
+
+  function copy(text) {
+    navigator.clipboard.writeText(text).then(function () { say('Copied'); }, function () { say('Could not copy. Select the link instead.'); });
+  }
+
+  function draw() {
+    var list = $('list');
+    list.textContent = '';
+    if (!people.length) list.appendChild(el('p', 'muted', 'No influencers yet.'));
+    people.forEach(function (p) {
+      var item = el('div', 'item', '');
+      item.appendChild(el('strong', '', p.name));
+      item.appendChild(el('div', 'link', p.link));
+      item.appendChild(el('div', 'muted', 'Entries ' + p.entries + ' | Bought ' + p.verified + ' | Free pass ' + (p.freePass ? 'YES' : 'No') + ' | Commission Rs ' + Math.round(p.commission)));
+      var b = el('button', '', 'Copy link');
+      b.onclick = function () { copy(p.link); };
+      item.appendChild(b);
+      if (p.shareUrl) {
+        var s = el('button', '', 'Copy creator sheet link');
+        s.onclick = function () { copy(p.shareUrl); };
+        item.appendChild(s);
+      }
+      list.appendChild(item);
+    });
+  }
+
+  $('login').onsubmit = function (e) { e.preventDefault(); password = $('pw').value; call('list'); };
+  $('add').onclick = function () {
+    var names = $('names').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!names.length) return say('Type at least one name.');
+    call('add', { names: names }).then(function (ok) { if (ok) $('names').value = ''; });
+  };
+  $('refresh').onclick = function () { call('list'); };
+  $('share').onclick = function () { call('share').then(function (ok) { if (ok) say('Creator sheets updated.'); }); };
+  $('build').onclick = function () {
+    call('build').then(function (ok) { if (ok) { $('excel').hidden = false; say('Excel is ready. Press Download Excel.'); } });
+  };
+  $('copyAll').onclick = function () { copy(people.map(function (p) { return p.name + ': ' + p.link; }).join('\n')); };
+})();
+</script>
+</body>
+</html>
